@@ -1362,27 +1362,29 @@ export class BaileysStartupService extends ChannelStartupService {
             const fromMe = received.key.fromMe.toString();
             const messageKey = `${remoteJid}_${timestamp}_${fromMe}`;
 
-            const cachedTimestamp = await this.baileysCache.get(messageKey);
+            // const cachedTimestamp = await this.baileysCache.get(messageKey);
 
-            if (!cachedTimestamp) {
-              if (!received.key.fromMe) {
-                if (msg.status === status[3]) {
-                  this.logger.log(`Update not read messages ${remoteJid}`);
-                  await this.updateChatUnreadMessages(remoteJid);
-                } else if (msg.status === status[4]) {
-                  this.logger.log(`Update readed messages ${remoteJid} - ${timestamp}`);
-                  await this.updateMessagesReadedByTimestamp(remoteJid, timestamp);
-                }
-              } else {
-                // is send message by me
+            // if (!cachedTimestamp) {
+            if (!received.key.fromMe) {
+              if (msg.status === status[3]) {
+                this.logger.log(`Update not read messages ${remoteJid}`);
+                await this.updateChatUnreadMessages(remoteJid);
+              } else if (msg.status === status[4]) {
                 this.logger.log(`Update readed messages ${remoteJid} - ${timestamp}`);
                 await this.updateMessagesReadedByTimestamp(remoteJid, timestamp);
               }
 
               await this.baileysCache.set(messageKey, true, this.MESSAGE_CACHE_TTL_SECONDS);
             } else {
-              this.logger.info(`Update readed messages duplicated ignored [avoid deadlock]: ${messageKey}`);
+              // is send message by me
+              this.logger.log(`Update readed messages ${remoteJid} - ${timestamp}`);
+              await this.updateMessagesReadedByTimestamp(remoteJid, timestamp);
             }
+
+            await this.baileysCache.set(messageKey, true, 5 * 60);
+            // } else {
+            //   this.logger.info(`Update readed messages duplicated ignored [avoid deadlock]: ${messageKey}`);
+            // }
 
             if (isMedia) {
               if (this.configService.get<S3>('S3').ENABLE) {
@@ -1567,7 +1569,7 @@ export class BaileysStartupService extends ChannelStartupService {
 
         const updateKey = `${this.instance.id}_${key.id}_${update.status}`;
 
-        const cached = await this.baileysCache.get(updateKey);
+        // const cached = await this.baileysCache.get(updateKey);
 
         const secondsSinceEpoch = Math.floor(Date.now() / 1000);
         console.log('CACHE:', { cached, updateKey, messageTimestamp: update.messageTimestamp, secondsSinceEpoch });
@@ -1678,7 +1680,7 @@ export class BaileysStartupService extends ChannelStartupService {
               const fromMe = key.fromMe.toString();
               const messageKey = `${remoteJid}_${timestamp}_${fromMe}`;
 
-              const cachedTimestamp = await this.baileysCache.get(messageKey);
+              // const cachedTimestamp = await this.baileysCache.get(messageKey);
 
               if (!cachedTimestamp) {
                 if (status[update.status] === status[4]) {
@@ -1696,6 +1698,16 @@ export class BaileysStartupService extends ChannelStartupService {
                   `Update readed messages duplicated ignored in message.update [avoid deadlock]: ${messageKey}`,
                 );
               }
+
+              await this.prismaRepository.message.update({
+                where: { id: findMessage.id },
+                data: { status: status[update.status] },
+              });
+              // } else {
+              //   this.logger.info(
+              //     `Update readed messages duplicated ignored in message.update [avoid deadlock]: ${messageKey}`,
+              //   );
+              // }
             }
           }
 
