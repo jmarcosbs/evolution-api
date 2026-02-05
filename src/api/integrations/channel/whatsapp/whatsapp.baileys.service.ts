@@ -1702,6 +1702,11 @@ export class BaileysStartupService extends ChannelStartupService {
         if (events['messages.upsert']) {
           const payload = events['messages.upsert'];
 
+          const firstMessageKey = payload?.messages?.[0]?.key;
+          this.logger.log(
+            `Baileys.message.upsert.received instance=${this.instance.name} count=${payload?.messages?.length ?? 0} type=${payload?.type} messageId=${firstMessageKey?.id} remoteJid=${firstMessageKey?.remoteJid}`,
+          );
+
           this.messageProcessor.processMessage(payload, settings);
           // this.messageHandle['messages.upsert'](payload, settings);
         }
