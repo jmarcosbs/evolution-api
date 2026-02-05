@@ -10,6 +10,7 @@ type MountProps = {
 export class BaileysMessageProcessor {
   private processorLogs = new Logger('BaileysMessageProcessor');
   private subscription?: Subscription;
+  private readonly batchTimeoutMs = 60_000;
 
   protected messageSubject = new Subject<{
     messages: WAMessage[];
@@ -37,11 +38,12 @@ export class BaileysMessageProcessor {
 
     this.subscription = this.messageSubject
       .pipe(
-        tap(({ messages }) => {
-          this.processorLogs.log(`Processing batch of ${messages.length} messages`);
-        }),
-        concatMap(({ messages, type, requestId, settings }) =>
-          from(onMessageReceive({ messages, type, requestId }, settings)).pipe(
+        concatMap(({ messages, type, requestId, settings }) => {
+          const batchSize = messages.length;
+          this.processorLogs.log(`Processing batch of ${batchSize} messages (type=${type})`);
+
+          return from(onMessageReceive({ messages, type, requestId }, settings)).pipe(
+            timeout(this.batchTimeoutMs),
             retryWhen((errors) =>
               errors.pipe(
                 tap((error) => this.processorLogs.warn(`Retrying message batch due to error: ${error.message}`)),
@@ -49,11 +51,18 @@ export class BaileysMessageProcessor {
                 take(3), // Máximo 3 tentativas
               ),
             ),
-          ),
-        ),
-        catchError((error) => {
-          this.processorLogs.error(`Error processing message batch: ${error}`);
-          return EMPTY;
+            tap(() => {
+              this.processorLogs.log(`Batch processed successfully (${batchSize} messages, type=${type})`);
+            }),
+            catchError((error) => {
+              const isTimeout = error?.name === 'TimeoutError';
+              const reason = isTimeout ? 'Timeout' : error?.message || error;
+              this.processorLogs.error(
+                `Batch failed (${batchSize} messages, type=${type}). Reason: ${reason}`,
+              );
+              return EMPTY;
+            }),
+          );
         }),
       )
       .subscribe({
