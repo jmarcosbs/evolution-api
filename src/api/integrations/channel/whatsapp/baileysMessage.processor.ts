@@ -1,6 +1,6 @@
 import { Logger } from '@config/logger.config';
 import { BaileysEventMap, MessageUpsertType, WAMessage } from 'baileys';
-import { catchError, concatMap, delay, EMPTY, from, retryWhen, Subject, Subscription, take, tap } from 'rxjs';
+import { catchError, concatMap, delay, EMPTY, from, retryWhen, Subject, Subscription, take, tap, timeout } from 'rxjs';
 
 type MessageUpsertPayload = BaileysEventMap['messages.upsert'];
 type MountProps = {

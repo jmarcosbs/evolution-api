@@ -1952,6 +1952,11 @@ export class BaileysStartupService extends ChannelStartupService {
             if (events['messages.upsert']) {
               const payload = events['messages.upsert'];
 
+              this.logger.log({
+                event: 'baileys.messages.upsert.raw',
+                payload,
+              });
+
               // this.messageProcessor.processMessage(payload, settings);
               await this.messageHandle['messages.upsert'](payload, settings);
             }
